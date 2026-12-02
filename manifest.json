@@ -1,0 +1,22 @@
+{
+  "name": "Controle de Jornada e Pausas 50/10",
+  "short_name": "Pausas 50/10",
+  "description": "Controle contínuo de jornada de trabalho e pausas de 10 minutos a cada 50 minutos trabalhados.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#005ca9",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%23005ca9'/%3E%3Ccircle cx='96' cy='96' r='58' fill='none' stroke='%23ffffff' stroke-width='12'/%3E%3Cpath d='M96 60v36l24 14' fill='none' stroke='%23f59e0b' stroke-width='12' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%23005ca9'/%3E%3Ccircle cx='256' cy='256' r='154' fill='none' stroke='%23ffffff' stroke-width='32'/%3E%3Cpath d='M256 160v96l64 38' fill='none' stroke='%23f59e0b' stroke-width='32' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}

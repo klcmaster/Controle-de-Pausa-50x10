@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Controle de Pausas 50/10</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- INTERFACE DO APLICATIVO (OCULTA NA IMPRESSÃO) -->
+  <div id="app-screen" class="no-print">
+    <header class="app-header">
+      <div class="header-title">
+        <h1>Pausas 50/10</h1>
+        <span id="current-date-badge" class="badge-date">--/--/----</span>
+      </div>
+      <div class="header-actions">
+        <button id="btn-sound-toggle" class="icon-btn" title="Testar / Alternar Som">🔊</button>
+        <button id="btn-open-profile" class="icon-btn" title="Dados do Empregado">👤</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- CARTÃO DO CRONÔMETRO -->
+      <section id="timer-card" class="card status-idle">
+        <div class="status-row">
+          <span id="status-label" class="status-pill">FORA DE ATIVIDADE</span>
+          <span id="target-info" class="target-text">Meta: 50 min</span>
+        </div>
+
+        <div class="timer-display" id="timer-display">00:00</div>
+
+        <div class="progress-wrapper">
+          <div id="progress-bar" class="progress-bar"></div>
+        </div>
+
+        <div id="compliance-hint" class="compliance-hint">
+          Pressione "Iniciar Atividade" ao registrar sua entrada.
+        </div>
+
+        <!-- BANNER DE ALERTA / ADIAR -->
+        <div id="alert-box" class="alert-box hidden">
+          <div class="alert-header">
+            <strong id="alert-title">⏰ Tempo atingido!</strong>
+            <button id="btn-silence" class="btn-small">Silenciar</button>
+          </div>
+          <p id="alert-desc">Deseja iniciar a ação agora ou adiar o alerta?</p>
+          <div class="snooze-grid">
+            <button class="btn-snooze" data-min="5">+5 min</button>
+            <button class="btn-snooze" data-min="10">+10 min</button>
+            <button class="btn-snooze" data-min="15">+15 min</button>
+            <button id="btn-snooze-custom" class="btn-snooze">Outro...</button>
+          </div>
+        </div>
+
+        <!-- BOTÕES PRINCIPAIS DE CONTROLE -->
+        <div class="controls-grid">
+          <button id="btn-start-work" class="btn btn-primary">▶ Iniciar Atividade</button>
+          <button id="btn-start-break" class="btn btn-warning hidden">☕ Pausa de Descanso</button>
+          <button id="btn-end-break" class="btn btn-success hidden">▶ Fim da Pausa</button>
+          <button id="btn-exit-work" class="btn btn-danger hidden">⏹ Registrar Saída</button>
+        </div>
+      </section>
+
+      <!-- NAVEGAÇÃO POR ABAS -->
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="tab-timeline">Registros do Dia</button>
+        <button class="tab-btn" data-tab="tab-report">Espelho & PDF</button>
+      </nav>
+
+      <!-- ABA 1: LINHA DO TEMPO EDITÁVEL -->
+      <section id="tab-timeline" class="tab-content active">
+        <div class="section-header">
+          <h2>Eventos Registrados</h2>
+          <div class="section-actions">
+            <input type="date" id="date-selector" class="date-input" />
+            <button id="btn-add-manual" class="btn-small">+ Manual</button>
+          </div>
+        </div>
+        <div id="events-list" class="events-list"></div>
+      </section>
+
+      <!-- ABA 2: ESPELHO DE PONTO + OBSERVAÇÕES DO FORMULÁRIO -->
+      <section id="tab-report" class="tab-content">
+        <div class="card">
+          <div class="section-header">
+            <h2>Espelho Completo (Ponto)</h2>
+            <button id="btn-copy-report" class="btn-small">📋 Copiar Texto</button>
+          </div>
+          <pre id="plain-report" class="report-pre"></pre>
+        </div>
+
+        <div class="card">
+          <div class="section-header">
+            <h2>Pausas no Formulário (Máx. 8)</h2>
+            <button id="btn-export-pdf" class="btn btn-primary btn-sm">📄 Exportar Formulário PDF</button>
+          </div>
+          <p class="helper-text">
+            Apenas os intervalos de descanso são enviados ao formulário oficial. Adicione observações se necessário:
+          </p>
+          <div id="pdf-breaks-preview" class="breaks-preview-list"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: PERFIL DO EMPREGADO -->
+  <div id="modal-profile" class="modal hidden no-print">
+    <div class="modal-card">
+      <h3>Dados para o Formulário PDF</h3>
+      <label>
+        Nome do empregado:
+        <input type="text" id="input-emp-name" placeholder="Ex.: Kleber Leandro Coelho" />
+      </label>
+      <label>
+        Matrícula:
+        <input type="text" id="input-emp-id" placeholder="Ex.: c000000" />
+      </label>
+      <label>
+        Unidade:
+        <input type="text" id="input-emp-unit" placeholder="Ex.: Ag. Vilhena / RO" />
+      </label>
+      <div class="modal-actions">
+        <button id="btn-close-profile" class="btn btn-secondary">Cancelar</button>
+        <button id="btn-save-profile" class="btn btn-primary">Salvar Dados</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR / ADICIONAR EVENTO -->
+  <div id="modal-event" class="modal hidden no-print">
+    <div class="modal-card">
+      <h3 id="modal-event-title">Editar Registro</h3>
+      <input type="hidden" id="edit-event-id" />
+      <label>
+        Tipo de Evento:
+        <select id="edit-event-type">
+          <option value="Entrada">Entrada</option>
+          <option value="Inicio Pausa">Inicio Pausa</option>
+          <option value="Fim Pausa">Fim Pausa</option>
+          <option value="Saída">Saída</option>
+        </select>
+      </label>
+      <label>
+        Horário (HH:MM):
+        <input type="time" id="edit-event-time" required />
+      </label>
+      <div class="modal-actions">
+        <button id="btn-delete-event" class="btn btn-danger">Excluir</button>
+        <button id="btn-cancel-event" class="btn btn-secondary">Cancelar</button>
+        <button id="btn-save-event" class="btn btn-primary">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ÁREA EXCLUSIVA PARA IMPRESSÃO / EXPORTAÇÃO EM PDF (MODELO CAIXA) -->
+  <section id="print-sheet" class="print-only">
+    <div class="pdf-logo">
+      <!-- Logotipo CAIXA Vetorial -->
+      <svg viewBox="0 0 210 52" width="135" height="34" xmlns="http://www.w3.org/2000/svg">
+        <text x="0" y="40" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="44" fill="#005CA9" letter-spacing="-2">CA</text>
+        <!-- X estilizado azul e laranja -->
+        <polygon points="76,10 92,10 116,42 100,42" fill="#005CA9" />
+        <polygon points="100,10 116,10 92,42 76,42" fill="#F39200" />
+        <text x="120" y="40" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="44" fill="#005CA9" letter-spacing="-2">XA</text>
+      </svg>
+    </div>
+
+    <h1 class="pdf-title">FORMULÁRIO DE ACOMPANHAMENTO DE PAUSAS DECORRENTES DE<br>DECISÃO JUDICIAL</h1>
+
+    <table class="pdf-info-table">
+      <tr>
+        <td class="pdf-label-cell" style="width: 17%;">Nome do<br>empregado:</td>
+        <td class="pdf-value-cell" style="width: 48%;" id="pdf-emp-name"></td>
+        <td class="pdf-label-cell" style="width: 13%;">Matrícula:</td>
+        <td class="pdf-value-cell" style="width: 22%;" id="pdf-emp-id"></td>
+      </tr>
+      <tr>
+        <td class="pdf-label-cell">Unidade:</td>
+        <td class="pdf-value-cell" id="pdf-emp-unit"></td>
+        <td class="pdf-label-cell">Data:</td>
+        <td class="pdf-value-cell pdf-date-cell" id="pdf-date">____ / ____ / ________</td>
+      </tr>
+    </table>
+
+    <p class="pdf-paragraph">
+      <strong class="pdf-blue-text">Orientação de registro:</strong> anotar manualmente, no momento de cada ocorrência, os horários efetivos de início e término de cada pausa de 10 minutos realizada após o período de 50 minutos trabalhados, inclusive durante a compensação das horas de greve. O preenchimento não deve ser prévio nem padronizado. O formulário deve ser assinado no próprio dia. O registro manual ocorre conforme a orientação formal da área responsável, observado o disposto no MN RH035.
+    </p>
+
+    <table class="pdf-breaks-table">
+      <thead>
+        <tr>
+          <th style="width: 8%;">Nº</th>
+          <th style="width: 25%;">Início da pausa</th>
+          <th style="width: 25%;">Término da pausa</th>
+          <th style="width: 42%;">Observações</th>
+        </tr>
+      </thead>
+      <tbody id="pdf-table-body">
+        <!-- Preenchido dinamicamente com 8 linhas -->
+      </tbody>
+    </table>
+
+    <p class="pdf-paragraph">
+      <strong class="pdf-blue-text">Correções:</strong> não são permitidas rasuras. Eventuais correções deverão ser ressalvadas e validadas mediante assinatura do empregado e do gestor.
+    </p>
+
+    <p class="pdf-paragraph">
+      <strong class="pdf-blue-text">Declaração:</strong> o empregado declara que os registros acima correspondem às pausas efetivamente usufruídas na data indicada. O gestor declara que assegurou a realização das pausas e que não houve orientação ou exigência de execução de atividades durante os respectivos períodos.
+    </p>
+
+    <p class="pdf-paragraph">
+      <strong class="pdf-blue-text">Validação:</strong> o formulário deverá ser assinado no próprio dia do registro ou, excepcionalmente, até o dia útil seguinte.
+    </p>
+
+    <div class="pdf-signatures">
+      <div class="pdf-sig-block">
+        <div class="pdf-sig-line"></div>
+        <strong>Assinatura do empregado</strong>
+      </div>
+      <div class="pdf-sig-block">
+        <div class="pdf-sig-line"></div>
+        <strong>Assinatura do gestor</strong>
+      </div>
+    </div>
+
+    <footer class="pdf-footer">
+      Uso interno - registro manual de pausas – Guarda da unidade responsável – digitalizar após assinatura
+    </footer>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
