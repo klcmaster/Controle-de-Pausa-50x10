@@ -505,6 +505,13 @@ body {
     margin-bottom: 10px;
   }
 
+  .pdf-logo-img {
+    height: 36px;
+    width: auto;
+    max-width: 160px;
+    object-fit: contain;
+  }
+
   .pdf-title {
     color: #005CA9;
     font-size: 14.5pt;
