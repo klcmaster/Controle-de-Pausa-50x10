@@ -335,6 +335,8 @@ function startWork() {
       if (!ok) return;
     }
     stopContinuousAlert();
+    elAlertBox.classList.add("hidden");
+    elTimerCard.classList.remove("status-alert");
     addEvent("Inicio Pausa");
     activeSession = {
       status: "break",
@@ -361,6 +363,8 @@ function startWork() {
       if (!ok) return;
     }
     stopContinuousAlert();
+    elAlertBox.classList.add("hidden");
+    elTimerCard.classList.remove("status-alert");
     addEvent("Fim Pausa");
     activeSession = {
       status: "working",
@@ -613,6 +617,33 @@ function startWork() {
     }
   }
 
+  function clearSelectedDayRecords() {
+    const selectedDate = elDateSelector.value || getTodayISO();
+    const dayData = ensureDayData(selectedDate);
+
+    if (dayData.events.length === 0 && Object.keys(dayData.breakNotes || {}).length === 0) {
+      return alert(`Não há registros para limpar em ${formatDateBR(selectedDate)}.`);
+    }
+
+    const ok = confirm(
+      `Deseja realmente apagar todos os registros e observações do dia ${formatDateBR(selectedDate)}? Essa ação não pode ser desfeita.`
+    );
+    if (!ok) return;
+
+    delete records[selectedDate];
+
+    if (selectedDate === getTodayISO() && activeSession) {
+      stopContinuousAlert();
+      activeSession = null;
+      elAlertBox.classList.add("hidden");
+      elTimerCard.classList.remove("status-alert");
+    }
+
+    saveAll();
+    updateTimerUI();
+    renderAll();
+  }
+
   window.updateBreakNote = (index, value) => {
     const selectedDate = elDateSelector.value || getTodayISO();
     const dayData = ensureDayData(selectedDate);
@@ -813,6 +844,8 @@ function startWork() {
   document.querySelectorAll(".btn-snooze[data-min]").forEach((btn) => {
     btn.addEventListener("click", () => snoozeAlert(Number(btn.dataset.min)));
   });
+
+  document.getElementById("btn-clear-day").addEventListener("click", clearSelectedDayRecords);
 
   document.getElementById("btn-snooze-custom").addEventListener("click", () => {
     const val = prompt("Adiar por quantos minutos?", "5");
