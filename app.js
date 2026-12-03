@@ -1,5 +1,5 @@
 (() => {
-  // Constantes de regra de negócio (em segundos)
+  /*/ Constantes de regra de negócio (em segundos)
   const WORK_MIN_SECONDS = 50 * 60;  // 50 minutos
   const BREAK_MIN_SECONDS = 10 * 60; // 10 minutos
   const PRE_ALERT_OFFSET = 60;       // 1 minuto antes
@@ -12,7 +12,45 @@
   let records = JSON.parse(localStorage.getItem(STORAGE_KEY_RECORDS) || "{}");
   let profile = JSON.parse(localStorage.getItem(STORAGE_KEY_PROFILE) || '{"name":"","id":"","unit":""}');
   let activeSession = JSON.parse(localStorage.getItem(STORAGE_KEY_ACTIVE) || "null");
-  // activeSession = { status: 'working'|'break', startTime: ms, targetSeconds: number, preAlertFired: bool, mainAlertFired: bool }
+  // activeSession = { status: 'working'|'break', startTime: ms, targetSeconds: number, preAlertFired: bool, mainAlertFired: bool }*/
+
+  // Valores padrão (em minutos inteiros)
+  const DEFAULT_RULES = {
+    workMin: 50,
+    breakMin: 10,
+    preAlertMin: 1
+  };
+
+  // Estado persistente
+  const STORAGE_KEY_RECORDS = "pausa5010_records_v1";
+  const STORAGE_KEY_PROFILE = "pausa5010_profile_v1";
+  const STORAGE_KEY_ACTIVE  = "pausa5010_active_v1";
+  const STORAGE_KEY_RULES   = "pausa5010_rules_v1";
+
+  let records = JSON.parse(localStorage.getItem(STORAGE_KEY_RECORDS) || "{}");
+  let profile = JSON.parse(localStorage.getItem(STORAGE_KEY_PROFILE) || '{"name":"","id":"","unit":""}');
+  let activeSession = JSON.parse(localStorage.getItem(STORAGE_KEY_ACTIVE) || "null");
+  let rules = {
+    ...DEFAULT_RULES,
+    ...JSON.parse(localStorage.getItem(STORAGE_KEY_RULES) || "{}")
+  };
+
+  function getWorkMinSeconds() {
+    return Math.max(1, parseInt(rules.workMin, 10) || DEFAULT_RULES.workMin) * 60;
+  }
+
+  function getBreakMinSeconds() {
+    return Math.max(1, parseInt(rules.breakMin, 10) || DEFAULT_RULES.breakMin) * 60;
+  }
+
+  function getPreAlertOffsetSeconds(targetSeconds) {
+    const configured = Math.max(0, parseInt(rules.preAlertMin, 10) || 0) * 60;
+    if (configured === 0) return 0;
+    if (targetSeconds <= configured) {
+      return Math.max(5, Math.floor(targetSeconds * 0.25));
+    }
+    return configured;
+  }
 
   let soundEnabled = true;
   let alarmInterval = null;
@@ -77,6 +115,7 @@
     localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(records));
     localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(profile));
     localStorage.setItem(STORAGE_KEY_ACTIVE, JSON.stringify(activeSession));
+    localStorage.setItem(STORAGE_KEY_RULES, JSON.stringify(rules));
   }
 
   // =========================================================
@@ -136,6 +175,56 @@
   }
 
   // =========================================================
+  // NOTIFICAÇÕES VIA SERVICE WORKER
+  // =========================================================
+  let swRegistration = null;
+
+  async function registerServiceWorkerAndAskPermission() {
+    if (!("serviceWorker" in navigator)) return;
+
+    try {
+      swRegistration = await navigator.serviceWorker.register("./sw.js");
+      if ("Notification" in window && Notification.permission === "default") {
+        await Notification.requestPermission();
+      }
+    } catch (err) {
+      console.warn("Falha ao registrar Service Worker:", err);
+    }
+  }
+
+  async function sendSystemNotification({ title, body, tag, renotify = false, requireInteraction = false, vibrate = [150] }) {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+
+    const payload = {
+      type: "SHOW_NOTIFICATION",
+      title,
+      body,
+      tag,
+      renotify,
+      requireInteraction,
+      vibrate,
+      url: "./index.html"
+    };
+
+    try {
+      const reg = swRegistration || (await navigator.serviceWorker.ready);
+      if (reg && reg.active) {
+        reg.active.postMessage(payload);
+      } else if (reg && reg.showNotification) {
+        await reg.showNotification(title, {
+          body,
+          tag,
+          renotify,
+          requireInteraction,
+          vibrate
+        });
+      }
+    } catch (err) {
+      console.warn("Erro ao exibir notificação do sistema:", err);
+    }
+  }
+
+  // =========================================================
   // CONTROLE DE EVENTOS E TRANSIÇÕES DE ESTADO
   // =========================================================
   function addEvent(type, customTime = null, dateISO = getTodayISO()) {
@@ -152,8 +241,9 @@
     renderAll();
   }
 
-  function startWork() {
+  /* function startWork() {
     initAudio();
+    registerServiceWorkerAndAskPermission();
     stopContinuousAlert();
     addEvent("Entrada");
     activeSession = {
@@ -169,6 +259,7 @@
 
   function startBreak() {
     initAudio();
+    registerServiceWorkerAndAskPermission();
     const elapsed = getElapsedSeconds();
     if (elapsed < WORK_MIN_SECONDS) {
       const minsWorked = Math.floor(elapsed / 60);
@@ -192,6 +283,7 @@
 
   function endBreak() {
     initAudio();
+    registerServiceWorkerAndAskPermission();
     const elapsed = getElapsedSeconds();
     if (elapsed < BREAK_MIN_SECONDS) {
       const minsBreak = Math.floor(elapsed / 60);
@@ -206,6 +298,74 @@
       status: "working",
       startTime: Date.now(),
       targetSeconds: WORK_MIN_SECONDS,
+      preAlertFired: false,
+      mainAlertFired: false
+    };
+    saveAll();
+    updateTimerUI();
+  } */
+
+function startWork() {
+    initAudio();
+    registerServiceWorkerAndAskPermission();
+    stopContinuousAlert();
+    addEvent("Entrada");
+    activeSession = {
+      status: "working",
+      startTime: Date.now(),
+      targetSeconds: getWorkMinSeconds(),
+      preAlertFired: false,
+      mainAlertFired: false
+    };
+    saveAll();
+    updateTimerUI();
+  }
+
+  function startBreak() {
+    initAudio();
+    registerServiceWorkerAndAskPermission();
+    const minWorkSec = getWorkMinSeconds();
+    const elapsed = getElapsedSeconds();
+    if (elapsed < minWorkSec) {
+      const minsWorked = Math.floor(elapsed / 60);
+      const minWorkConfigured = Math.round(minWorkSec / 60);
+      const ok = confirm(
+        `Atenção: você trabalhou ${minsWorked} min (o mínimo configurado é ${minWorkConfigured} min antes da pausa).\n\nDeseja iniciar a pausa mesmo assim?`
+      );
+      if (!ok) return;
+    }
+    stopContinuousAlert();
+    addEvent("Inicio Pausa");
+    activeSession = {
+      status: "break",
+      startTime: Date.now(),
+      targetSeconds: getBreakMinSeconds(),
+      preAlertFired: false,
+      mainAlertFired: false
+    };
+    saveAll();
+    updateTimerUI();
+  }
+
+  function endBreak() {
+    initAudio();
+    registerServiceWorkerAndAskPermission();
+    const minBreakSec = getBreakMinSeconds();
+    const elapsed = getElapsedSeconds();
+    if (elapsed < minBreakSec) {
+      const minsBreak = Math.floor(elapsed / 60);
+      const minBreakConfigured = Math.round(minBreakSec / 60);
+      const ok = confirm(
+        `Atenção: o descanso atual tem ${minsBreak} min (a regra configurada exige pausa igual ou superior a ${minBreakConfigured} min).\n\nDeseja encerrar a pausa agora?`
+      );
+      if (!ok) return;
+    }
+    stopContinuousAlert();
+    addEvent("Fim Pausa");
+    activeSession = {
+      status: "working",
+      startTime: Date.now(),
+      targetSeconds: getWorkMinSeconds(),
       preAlertFired: false,
       mainAlertFired: false
     };
@@ -261,11 +421,17 @@
       return;
     }
 
-    const elapsed = getElapsedSeconds();
+    /* const elapsed = getElapsedSeconds();
     const isWorking = activeSession.status === "working";
     const ruleMin = isWorking ? WORK_MIN_SECONDS : BREAK_MIN_SECONDS;
     const target = activeSession.targetSeconds;
-
+ */
+    const elapsed = getElapsedSeconds();
+    const isWorking = activeSession.status === "working";
+    const ruleMin = isWorking ? getWorkMinSeconds() : getBreakMinSeconds();
+    const ruleMinMinutes = Math.round(ruleMin / 60);
+    const target = activeSession.targetSeconds;
+    const preAlertOffset = getPreAlertOffsetSeconds(target);
     elTimerDisplay.textContent = formatDurationMMSS(elapsed);
     const pct = Math.min(100, (elapsed / target) * 100);
     elProgressBar.style.width = `${pct}%`;
@@ -285,12 +451,12 @@
 
       if (elapsed >= ruleMin) {
         elProgressBar.classList.add("goal-reached");
-        elComplianceHint.textContent = "✓ Mínimo de 50 min atingido. Pausa liberada!";
+        elComplianceHint.textContent = `✓ Mínimo de ${ruleMinMinutes} min atingido. Pausa liberada!`;
         elComplianceHint.classList.add("ready");
       } else {
         const rem = Math.ceil((ruleMin - elapsed) / 60);
         elProgressBar.classList.remove("goal-reached");
-        elComplianceHint.textContent = `Faltam ${rem} min para completar 50 min de atividade.`;
+        elComplianceHint.textContent = `Faltam ${rem} min para completar ${ruleMinMinutes} min de atividade.`;
         elComplianceHint.classList.remove("ready");
       }
     } else {
@@ -305,7 +471,7 @@
 
       if (elapsed >= ruleMin) {
         elProgressBar.classList.add("goal-reached");
-        elComplianceHint.textContent = "✓ Pausa mínima de 10 min concluída.";
+        elComplianceHint.textContent = `✓ Pausa mínima de ${ruleMinMinutes} min concluída.`;
         elComplianceHint.classList.add("ready");
       } else {
         const rem = Math.ceil((ruleMin - elapsed) / 60);
@@ -316,10 +482,20 @@
     }
 
     // Disparo do pré-alerta (1 min antes)
-    if (!activeSession.preAlertFired && elapsed >= target - PRE_ALERT_OFFSET && elapsed < target) {
+    if (preAlertOffset > 0 && !activeSession.preAlertFired && elapsed >= target - preAlertOffset && elapsed < target) {
       activeSession.preAlertFired = true;
       saveAll();
       playPreAlert();
+      sendSystemNotification({
+        title: isWorking ? "⏳ Pausa chegando em 1 min" : "⏳ Retorno em 1 min",
+        body: isWorking
+          ? "Prepare-se para iniciar sua pausa de 10 minutos."
+          : "Seu descanso de 10 minutos está terminando.",
+        tag: `pausa5010-${activeSession.status}-${activeSession.startTime}-pre`,
+        renotify: false,
+        requireInteraction: false,
+        vibrate: [150]
+      });
     }
 
     // Disparo do alerta principal (tempo atingido)
@@ -337,6 +513,16 @@
         activeSession.mainAlertFired = true;
         saveAll();
         startContinuousAlert();
+        sendSystemNotification({
+          title: isWorking ? "⏰ Hora da Pausa de Descanso!" : "⏰ Fim da Pausa de Descanso!",
+          body: isWorking
+            ? "Tempo de atividade atingido. Abra o app para iniciar a pausa ou adiar."
+            : "Tempo de descanso concluído. Abra o app para voltar à atividade ou adiar.",
+          tag: `pausa5010-${activeSession.status}-${activeSession.startTime}-main`,
+          renotify: true,
+          requireInteraction: true,
+          vibrate: [300, 150, 300, 150, 300]
+        });
       }
     }
   }
@@ -541,7 +727,7 @@
   });
 
   // Perfil do empregado
-  document.getElementById("btn-open-profile").addEventListener("click", () => {
+ /*  document.getElementById("btn-open-profile").addEventListener("click", () => {
     document.getElementById("input-emp-name").value = profile.name || "";
     document.getElementById("input-emp-id").value = profile.id || "";
     document.getElementById("input-emp-unit").value = profile.unit || "";
@@ -557,6 +743,55 @@
   });
 
   document.getElementById("btn-close-profile").addEventListener("click", () => {
+    document.getElementById("modal-profile").classList.add("hidden");
+  }); */
+  function fillProfileModalInputs() {
+    document.getElementById("input-emp-name").value = profile.name || "";
+    document.getElementById("input-emp-id").value = profile.id || "";
+    document.getElementById("input-emp-unit").value = profile.unit || "";
+    document.getElementById("input-work-min").value = rules.workMin;
+    document.getElementById("input-break-min").value = rules.breakMin;
+    document.getElementById("input-pre-min").value = rules.preAlertMin;
+  }
+
+  document.getElementById("btn-open-profile").addEventListener("click", () => {
+    fillProfileModalInputs();
+    document.getElementById("modal-profile").classList.remove("hidden");
+  });
+
+  document.getElementById("btn-reset-rules").addEventListener("click", () => {
+    document.getElementById("input-work-min").value = DEFAULT_RULES.workMin;
+    document.getElementById("input-break-min").value = DEFAULT_RULES.breakMin;
+    document.getElementById("input-pre-min").value = DEFAULT_RULES.preAlertMin;
+  });
+
+  document.getElementById("btn-save-profile").addEventListener("click", () => {
+    const workVal = parseInt(document.getElementById("input-work-min").value, 10);
+    const breakVal = parseInt(document.getElementById("input-break-min").value, 10);
+    const preVal = parseInt(document.getElementById("input-pre-min").value, 10);
+
+    if (isNaN(workVal) || workVal < 1 || isNaN(breakVal) || breakVal < 1 || isNaN(preVal) || preVal < 0) {
+      return alert("Informe números inteiros válidos (atividade e pausa >= 1; pré-alerta >= 0).");
+    }
+
+    profile.name = document.getElementById("input-emp-name").value.trim();
+    profile.id = document.getElementById("input-emp-id").value.trim();
+    profile.unit = document.getElementById("input-emp-unit").value.trim();
+
+    rules.workMin = workVal;
+    rules.breakMin = breakVal;
+    rules.preAlertMin = preVal;
+
+    // Se houver uma sessão ativa ainda sem alerta disparado, ajusta o alvo para o novo valor
+    if (activeSession && !activeSession.mainAlertFired) {
+      activeSession.targetSeconds = activeSession.status === "working"
+        ? getWorkMinSeconds()
+        : getBreakMinSeconds();
+      activeSession.preAlertFired = false;
+    }
+
+    saveAll();
+    updateTimerUI();
     document.getElementById("modal-profile").classList.add("hidden");
   });
 
@@ -621,4 +856,12 @@
   updateTimerUI();
   renderAll();
   setInterval(updateTimerUI, 1000);
+  registerServiceWorkerAndAskPermission();
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      updateTimerUI();
+      renderAll();
+    }
+  });
 })();

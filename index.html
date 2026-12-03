@@ -110,7 +110,7 @@
   <!-- MODAL: PERFIL DO EMPREGADO -->
   <div id="modal-profile" class="modal hidden no-print">
     <div class="modal-card">
-      <h3>Dados para o Formulário PDF</h3>
+      <h3>Dados e Regras de Tempo</h3>
       <label>
         Nome do empregado:
         <input type="text" id="input-emp-name" placeholder="Ex.: Kleber Leandro Coelho" />
@@ -123,9 +123,28 @@
         Unidade:
         <input type="text" id="input-emp-unit" placeholder="Ex.: Ag. Vilhena / RO" />
       </label>
-      <div class="modal-actions">
-        <button id="btn-close-profile" class="btn btn-secondary">Cancelar</button>
-        <button id="btn-save-profile" class="btn btn-primary">Salvar Dados</button>
+
+      <hr style="border: 0; border-top: 1px solid var(--border); margin: 4px 0;" />
+
+      <label>
+        Atividade antes da pausa (minutos inteiros):
+        <input type="number" id="input-work-min" min="1" step="1" value="50" />
+      </label>
+      <label>
+        Duração da pausa (minutos inteiros):
+        <input type="number" id="input-break-min" min="1" step="1" value="10" />
+      </label>
+      <label>
+        Pré-alerta antes do fim (minutos inteiros):
+        <input type="number" id="input-pre-min" min="0" step="1" value="1" />
+      </label>
+
+      <div class="modal-actions" style="justify-content: space-between; align-items: center;">
+        <button type="button" id="btn-reset-rules" class="btn-small">Padrão (50/10/1)</button>
+        <div style="display: flex; gap: 8px;">
+          <button id="btn-close-profile" class="btn btn-secondary">Cancelar</button>
+          <button id="btn-save-profile" class="btn btn-primary">Salvar</button>
+        </div>
       </div>
     </div>
   </div>
