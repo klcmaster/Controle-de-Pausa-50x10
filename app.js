@@ -26,6 +26,8 @@
   const STORAGE_KEY_PROFILE = "pausa5010_profile_v1";
   const STORAGE_KEY_ACTIVE  = "pausa5010_active_v1";
   const STORAGE_KEY_RULES   = "pausa5010_rules_v1";
+  const STORAGE_KEY_DIAG    = "pausa5010_diag_v1";
+  const MAX_DIAG_ENTRIES    = 120;
 
   let records = JSON.parse(localStorage.getItem(STORAGE_KEY_RECORDS) || "{}");
   let profile = JSON.parse(localStorage.getItem(STORAGE_KEY_PROFILE) || '{"name":"","id":"","unit":""}');
@@ -118,6 +120,44 @@
     localStorage.setItem(STORAGE_KEY_RULES, JSON.stringify(rules));
   }
 
+  let diagEntries = JSON.parse(localStorage.getItem(STORAGE_KEY_DIAG) || "[]");
+  let lastTickPerf = performance.now();
+  let hiddenAtMs = null;
+
+  function formatDiagTime(dateObj = new Date()) {
+    const h = String(dateObj.getHours()).padStart(2, "0");
+    const m = String(dateObj.getMinutes()).padStart(2, "0");
+    const s = String(dateObj.getSeconds()).padStart(2, "0");
+    const ms = String(dateObj.getMilliseconds()).padStart(3, "0");
+    return `${h}:${m}:${s}.${ms}`;
+  }
+
+  function addDiagLog(msg) {
+    const line = `[${formatDiagTime()}] ${msg}`;
+    diagEntries.push(line);
+    if (diagEntries.length > MAX_DIAG_ENTRIES) {
+      diagEntries = diagEntries.slice(-MAX_DIAG_ENTRIES);
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY_DIAG, JSON.stringify(diagEntries));
+    } catch {
+      // ignora erro de quota
+    }
+    const diagOutput = document.getElementById("diag-log-output");
+    if (diagOutput && !document.getElementById("modal-diag").classList.contains("hidden")) {
+      renderDiagLog();
+    }
+  }
+
+  function renderDiagLog() {
+    const elDiagOutput = document.getElementById("diag-log-output");
+    if (!elDiagOutput) return;
+    elDiagOutput.textContent = diagEntries.length
+      ? diagEntries.join("\n")
+      : "Nenhum evento de diagnóstico registrado ainda.";
+    elDiagOutput.scrollTop = elDiagOutput.scrollHeight;
+  }
+
   // =========================================================
   // SINTETIZADOR DE ÁUDIO (WEB AUDIO API)
   // =========================================================
@@ -193,7 +233,11 @@
   }
 
   async function sendSystemNotification({ title, body, tag, renotify = false, requireInteraction = false, vibrate = [150] }) {
-    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const perm = "Notification" in window ? Notification.permission : "unsupported";
+    if (perm !== "granted") {
+      addDiagLog(`Notif ignorada [${tag}]: permissão=${perm}`);
+      return;
+    }
 
     const payload = {
       type: "SHOW_NOTIFICATION",
@@ -209,8 +253,10 @@
     try {
       const reg = swRegistration || (await navigator.serviceWorker.ready);
       if (reg && reg.active) {
+        addDiagLog(`Enviando p/ SW active [${tag}] (vis=${document.visibilityState})`);
         reg.active.postMessage(payload);
       } else if (reg && reg.showNotification) {
+        addDiagLog(`Enviando p/ reg.showNotification [${tag}] (vis=${document.visibilityState})`);
         await reg.showNotification(title, {
           body,
           tag,
@@ -218,9 +264,12 @@
           requireInteraction,
           vibrate
         });
+        addDiagLog(`reg.showNotification OK [${tag}]`);
+      } else {
+        addDiagLog(`Sem SW ativo para [${tag}]`);
       }
     } catch (err) {
-      console.warn("Erro ao exibir notificação do sistema:", err);
+      addDiagLog(`Erro em sendSystemNotification [${tag}]: ${err && err.message ? err.message : err}`);
     }
   }
 
@@ -241,70 +290,6 @@
     renderAll();
   }
 
-  /* function startWork() {
-    initAudio();
-    registerServiceWorkerAndAskPermission();
-    stopContinuousAlert();
-    addEvent("Entrada");
-    activeSession = {
-      status: "working",
-      startTime: Date.now(),
-      targetSeconds: WORK_MIN_SECONDS,
-      preAlertFired: false,
-      mainAlertFired: false
-    };
-    saveAll();
-    updateTimerUI();
-  }
-
-  function startBreak() {
-    initAudio();
-    registerServiceWorkerAndAskPermission();
-    const elapsed = getElapsedSeconds();
-    if (elapsed < WORK_MIN_SECONDS) {
-      const minsWorked = Math.floor(elapsed / 60);
-      const ok = confirm(
-        `Atenção: você trabalhou ${minsWorked} min (o mínimo recomendado é 50 min antes da pausa).\n\nDeseja iniciar a pausa mesmo assim?`
-      );
-      if (!ok) return;
-    }
-    stopContinuousAlert();
-    addEvent("Inicio Pausa");
-    activeSession = {
-      status: "break",
-      startTime: Date.now(),
-      targetSeconds: BREAK_MIN_SECONDS,
-      preAlertFired: false,
-      mainAlertFired: false
-    };
-    saveAll();
-    updateTimerUI();
-  }
-
-  function endBreak() {
-    initAudio();
-    registerServiceWorkerAndAskPermission();
-    const elapsed = getElapsedSeconds();
-    if (elapsed < BREAK_MIN_SECONDS) {
-      const minsBreak = Math.floor(elapsed / 60);
-      const ok = confirm(
-        `Atenção: o descanso atual tem ${minsBreak} min (a regra exige pausa igual ou superior a 10 min).\n\nDeseja encerrar a pausa agora?`
-      );
-      if (!ok) return;
-    }
-    stopContinuousAlert();
-    addEvent("Fim Pausa");
-    activeSession = {
-      status: "working",
-      startTime: Date.now(),
-      targetSeconds: WORK_MIN_SECONDS,
-      preAlertFired: false,
-      mainAlertFired: false
-    };
-    saveAll();
-    updateTimerUI();
-  } */
-
 function startWork() {
     initAudio();
     registerServiceWorkerAndAskPermission();
@@ -317,6 +302,7 @@ function startWork() {
       preAlertFired: false,
       mainAlertFired: false
     };
+    addDiagLog(`Sessão iniciada: status=${activeSession.status}, target=${activeSession.targetSeconds}s, vis=${document.visibilityState}`);
     saveAll();
     updateTimerUI();
   }
@@ -345,6 +331,7 @@ function startWork() {
       preAlertFired: false,
       mainAlertFired: false
     };
+    addDiagLog(`Sessão iniciada: status=${activeSession.status}, target=${activeSession.targetSeconds}s, vis=${document.visibilityState}`);
     saveAll();
     updateTimerUI();
   }
@@ -373,6 +360,7 @@ function startWork() {
       preAlertFired: false,
       mainAlertFired: false
     };
+    addDiagLog(`Sessão iniciada: status=${activeSession.status}, target=${activeSession.targetSeconds}s, vis=${document.visibilityState}`);
     saveAll();
     updateTimerUI();
   }
@@ -407,6 +395,16 @@ function startWork() {
   // LOOP DO CRONÔMETRO E ATUALIZAÇÃO DE INTERFACE
   // =========================================================
   function updateTimerUI() {
+    const nowPerf = performance.now();
+    const tickGapMs = Math.round(nowPerf - lastTickPerf);
+    lastTickPerf = nowPerf;
+
+    if (activeSession && tickGapMs > 2500) {
+      addDiagLog(
+        `Tick atrasado: gap=${tickGapMs}ms, elapsed=${getElapsedSeconds()}s, target=${activeSession.targetSeconds}s, vis=${document.visibilityState}`
+      );
+    }
+
     if (!activeSession) {
       elTimerCard.className = "card status-idle";
       elStatusLabel.textContent = "FORA DE ATIVIDADE";
@@ -425,11 +423,6 @@ function startWork() {
       return;
     }
 
-    /* const elapsed = getElapsedSeconds();
-    const isWorking = activeSession.status === "working";
-    const ruleMin = isWorking ? WORK_MIN_SECONDS : BREAK_MIN_SECONDS;
-    const target = activeSession.targetSeconds;
- */
     const elapsed = getElapsedSeconds();
     const isWorking = activeSession.status === "working";
     const ruleMin = isWorking ? getWorkMinSeconds() : getBreakMinSeconds();
@@ -771,11 +764,11 @@ function startWork() {
     profile.unit = document.getElementById("input-emp-unit").value.trim();
     saveAll();
     document.getElementById("modal-profile").classList.add("hidden");
-  });
+  });*/
 
   document.getElementById("btn-close-profile").addEventListener("click", () => {
     document.getElementById("modal-profile").classList.add("hidden");
-  }); */
+  }); 
   function fillProfileModalInputs() {
     document.getElementById("input-emp-name").value = profile.name || "";
     document.getElementById("input-emp-id").value = profile.id || "";
@@ -893,6 +886,58 @@ function startWork() {
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
+      updateTimerUI();
+      renderAll();
+    }
+  });
+
+  document.getElementById("btn-close-profile").addEventListener("click", () => {
+    document.getElementById("modal-profile").classList.add("hidden");
+  });
+
+  document.getElementById("btn-diag-open").addEventListener("click", () => {
+    renderDiagLog();
+    document.getElementById("modal-diag").classList.remove("hidden");
+  });
+
+  document.getElementById("btn-diag-close").addEventListener("click", () => {
+    document.getElementById("modal-diag").classList.add("hidden");
+  });
+
+  document.getElementById("btn-diag-clear").addEventListener("click", () => {
+    diagEntries = [];
+    localStorage.removeItem(STORAGE_KEY_DIAG);
+    renderDiagLog();
+  });
+
+  document.getElementById("btn-diag-copy").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(diagEntries.join("\n"));
+      alert("Log de diagnóstico copiado!");
+    } catch {
+      alert("Não foi possível copiar automaticamente.");
+    }
+  });
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (event) => {
+      if (event.data && event.data.type === "DIAG_LOG") {
+        addDiagLog(event.data.text);
+      }
+    });
+  }
+
+  addDiagLog(`App iniciado (vis=${document.visibilityState}, perm=${"Notification" in window ? Notification.permission : "n/a"})`);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      hiddenAtMs = Date.now();
+      addDiagLog(`Visibilidade -> hidden (sessão=${activeSession ? activeSession.status : "nenhuma"})`);
+    } else if (document.visibilityState === "visible") {
+      const awaySec = hiddenAtMs ? ((Date.now() - hiddenAtMs) / 1000).toFixed(1) : "?";
+      hiddenAtMs = null;
+      addDiagLog(`Visibilidade -> visible (ausente por ${awaySec}s)`);
+      lastTickPerf = performance.now();
       updateTimerUI();
       renderAll();
     }

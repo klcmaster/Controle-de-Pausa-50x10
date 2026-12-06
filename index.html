@@ -19,6 +19,7 @@
       </div>
       <div class="header-actions">
         <button id="btn-sound-toggle" class="icon-btn" title="Testar / Alternar Som">🔊</button>
+        <button id="btn-diag-open" class="icon-btn" title="Log de Diagnóstico">🩺</button>
         <button id="btn-open-profile" class="icon-btn" title="Dados do Empregado">👤</button>
       </div>
     </header>
@@ -172,6 +173,24 @@
         <button id="btn-delete-event" class="btn btn-danger">Excluir</button>
         <button id="btn-cancel-event" class="btn btn-secondary">Cancelar</button>
         <button id="btn-save-event" class="btn btn-primary">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: LOG DE DIAGNÓSTICO -->
+  <div id="modal-diag" class="modal hidden no-print">
+    <div class="modal-card" style="max-width: 480px;">
+      <h3>Diagnóstico de Alertas</h3>
+      <p class="helper-text" style="margin-bottom: 4px;">
+        Registra ticks, visibilidade, disparos e resposta do Service Worker.
+      </p>
+      <pre id="diag-log-output" class="report-pre diag-pre"></pre>
+      <div class="modal-actions" style="justify-content: space-between;">
+        <div style="display: flex; gap: 8px;">
+          <button type="button" id="btn-diag-copy" class="btn-small">Copiar</button>
+          <button type="button" id="btn-diag-clear" class="btn-small">Limpar</button>
+        </div>
+        <button type="button" id="btn-diag-close" class="btn btn-secondary btn-sm">Fechar</button>
       </div>
     </div>
   </div>

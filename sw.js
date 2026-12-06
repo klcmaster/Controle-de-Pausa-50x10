@@ -6,6 +6,16 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+async function notifyClientsDiag(messageText) {
+  const clientList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  for (const client of clientList) {
+    client.postMessage({
+      type: "DIAG_LOG",
+      text: messageText
+    });
+  }
+}
+
 self.addEventListener("message", (event) => {
   const data = event.data;
   if (!data || data.type !== "SHOW_NOTIFICATION") return;
@@ -22,7 +32,15 @@ self.addEventListener("message", (event) => {
   };
 
   event.waitUntil(
-    self.registration.showNotification(data.title || "Pausas 50/10", options)
+    (async () => {
+      await notifyClientsDiag(`SW recebeu [${options.tag}]: chamando showNotification`);
+      try {
+        await self.registration.showNotification(data.title || "Pausas 50/10", options);
+        await notifyClientsDiag(`SW showNotification OK [${options.tag}]`);
+      } catch (err) {
+        await notifyClientsDiag(`SW showNotification ERRO [${options.tag}]: ${err && err.message ? err.message : err}`);
+      }
+    })()
   );
 });
 
