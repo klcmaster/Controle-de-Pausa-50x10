@@ -881,6 +881,23 @@ function startWork() {
     });
   });
 
+  const btnToggleRecords = document.getElementById("btn-toggle-records");
+  const elRecordsPanel = document.getElementById("records-panel");
+  const elToggleChevron = document.getElementById("btn-toggle-records-chevron");
+
+  btnToggleRecords.addEventListener("click", () => {
+    const isExpanded = btnToggleRecords.getAttribute("aria-expanded") === "true";
+    const nextState = !isExpanded;
+    btnToggleRecords.setAttribute("aria-expanded", String(nextState));
+    elRecordsPanel.classList.toggle("hidden", !nextState);
+    if (elToggleChevron) {
+      elToggleChevron.textContent = nextState ? "▴" : "▾";
+    }
+    if (nextState) {
+      renderAll();
+    }
+  });
+
   // Copiar relatório em texto
   document.getElementById("btn-copy-report").addEventListener("click", async () => {
     try {

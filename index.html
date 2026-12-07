@@ -66,46 +66,55 @@
         </div>
       </section>
 
-      <!-- NAVEGAÇÃO POR ABAS -->
-      <nav class="tabs">
-        <button class="tab-btn active" data-tab="tab-timeline">Registros do Dia</button>
-        <button class="tab-btn" data-tab="tab-report">Espelho & PDF</button>
-      </nav>
+      <!-- BOTÃO PARA EXPANDIR / RECOLHER REGISTROS E ESPELHO -->
+      <button type="button" id="btn-toggle-records" class="btn btn-secondary btn-toggle-records" aria-expanded="false" aria-controls="records-panel">
+        <span id="btn-toggle-records-label">📋 Registros do Dia &amp; Espelho</span>
+        <span id="btn-toggle-records-chevron" class="toggle-chevron">▾</span>
+      </button>
 
-      <!-- ABA 1: LINHA DO TEMPO EDITÁVEL -->
-      <section id="tab-timeline" class="tab-content active">
-        <div class="section-header">
-          <h2>Eventos Registrados</h2>
-          <div class="section-actions">
-            <input type="date" id="date-selector" class="date-input" />
-            <button id="btn-add-manual" class="btn-small">+ Manual</button>
-            <button id="btn-clear-day" class="btn-small" title="Limpar registros da data selecionada">Limpar</button>
-          </div>
-        </div>
-        <div id="events-list" class="events-list"></div>
-      </section>
+      <!-- SEÇÃO OCULTA EXPANSÍVEL: ABAS, LINHA DO TEMPO E ESPELHO/PDF -->
+      <div id="records-panel" class="collapsible-panel hidden">
+        <!-- NAVEGAÇÃO POR ABAS -->
+        <nav class="tabs">
+          <button class="tab-btn active" data-tab="tab-timeline">Registros do Dia</button>
+          <button class="tab-btn" data-tab="tab-report">Espelho & PDF</button>
+        </nav>
 
-      <!-- ABA 2: ESPELHO DE PONTO + OBSERVAÇÕES DO FORMULÁRIO -->
-      <section id="tab-report" class="tab-content">
-        <div class="card">
+        <!-- ABA 1: LINHA DO TEMPO EDITÁVEL -->
+        <section id="tab-timeline" class="tab-content active">
           <div class="section-header">
-            <h2>Espelho Completo (Ponto)</h2>
-            <button id="btn-copy-report" class="btn-small">📋 Copiar Texto</button>
+            <h2>Eventos Registrados</h2>
+            <div class="section-actions">
+              <input type="date" id="date-selector" class="date-input" />
+              <button id="btn-add-manual" class="btn-small">+ Manual</button>
+              <button id="btn-clear-day" class="btn-small" title="Limpar registros da data selecionada">Limpar</button>
+            </div>
           </div>
-          <pre id="plain-report" class="report-pre"></pre>
-        </div>
+          <div id="events-list" class="events-list"></div>
+        </section>
 
-        <div class="card">
-          <div class="section-header">
-            <h2>Pausas no Formulário (Máx. 8)</h2>
-            <button id="btn-export-pdf" class="btn btn-primary btn-sm">📄 Exportar Formulário PDF</button>
+        <!-- ABA 2: ESPELHO DE PONTO + OBSERVAÇÕES DO FORMULÁRIO -->
+        <section id="tab-report" class="tab-content">
+          <div class="card">
+            <div class="section-header">
+              <h2>Espelho Completo (Ponto)</h2>
+              <button id="btn-copy-report" class="btn-small">📋 Copiar Texto</button>
+            </div>
+            <pre id="plain-report" class="report-pre"></pre>
           </div>
-          <p class="helper-text">
-            Apenas os intervalos de descanso são enviados ao formulário oficial. Adicione observações se necessário:
-          </p>
-          <div id="pdf-breaks-preview" class="breaks-preview-list"></div>
-        </div>
-      </section>
+
+          <div class="card">
+            <div class="section-header">
+              <h2>Pausas no Formulário (Máx. 8)</h2>
+              <button id="btn-export-pdf" class="btn btn-primary btn-sm">📄 Exportar Formulário PDF</button>
+            </div>
+            <p class="helper-text">
+              Apenas os intervalos de descanso são enviados ao formulário oficial. Adicione observações se necessário:
+            </p>
+            <div id="pdf-breaks-preview" class="breaks-preview-list"></div>
+          </div>
+        </section>
+      </div>
     </main>
   </div>
 
