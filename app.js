@@ -273,6 +273,27 @@
     }
   }
 
+  async function clearSystemNotifications(reason = "ação no app") {
+    if (!("serviceWorker" in navigator)) return;
+    try {
+      const reg = swRegistration || (await navigator.serviceWorker.ready);
+      if (reg && reg.active) {
+        reg.active.postMessage({
+          type: "CLOSE_NOTIFICATIONS",
+          prefix: "pausa5010-",
+          reason
+        });
+      } else if (reg && reg.getNotifications) {
+        const list = await reg.getNotifications();
+        list.forEach((n) => {
+          if (n.tag && n.tag.startsWith("pausa5010-")) n.close();
+        });
+      }
+    } catch (err) {
+      addDiagLog(`Erro ao limpar notificações (${reason}): ${err && err.message ? err.message : err}`);
+    }
+  }
+
   // =========================================================
   // CONTROLE DE EVENTOS E TRANSIÇÕES DE ESTADO
   // =========================================================
@@ -294,6 +315,7 @@ function startWork() {
     initAudio();
     registerServiceWorkerAndAskPermission();
     stopContinuousAlert();
+    clearSystemNotifications("início de atividade");
     addEvent("Entrada");
     activeSession = {
       status: "working",
@@ -321,6 +343,7 @@ function startWork() {
       if (!ok) return;
     }
     stopContinuousAlert();
+    clearSystemNotifications("início de pausa");
     elAlertBox.classList.add("hidden");
     elTimerCard.classList.remove("status-alert");
     addEvent("Inicio Pausa");
@@ -350,6 +373,7 @@ function startWork() {
       if (!ok) return;
     }
     stopContinuousAlert();
+    clearSystemNotifications("fim de pausa");
     elAlertBox.classList.add("hidden");
     elTimerCard.classList.remove("status-alert");
     addEvent("Fim Pausa");
@@ -367,6 +391,7 @@ function startWork() {
 
   function exitWork() {
     stopContinuousAlert();
+    clearSystemNotifications("registro de saída");
     addEvent("Saída");
     activeSession = null;
     saveAll();
@@ -376,6 +401,7 @@ function startWork() {
   function snoozeAlert(extraMinutes) {
     if (!activeSession || isNaN(extraMinutes) || extraMinutes <= 0) return;
     stopContinuousAlert();
+    clearSystemNotifications(`soneca +${extraMinutes}min`);
     const elapsed = getElapsedSeconds();
     activeSession.targetSeconds = elapsed + extraMinutes * 60;
     activeSession.preAlertFired = false;
@@ -884,12 +910,12 @@ function startWork() {
   setInterval(updateTimerUI, 1000);
   registerServiceWorkerAndAskPermission();
 
-  document.addEventListener("visibilitychange", () => {
+ /*  document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
       updateTimerUI();
       renderAll();
     }
-  });
+  }); */
 
   document.getElementById("btn-close-profile").addEventListener("click", () => {
     document.getElementById("modal-profile").classList.add("hidden");
@@ -940,6 +966,9 @@ function startWork() {
       lastTickPerf = performance.now();
       updateTimerUI();
       renderAll();
+      if (!activeSession || !activeSession.mainAlertFired) {
+        clearSystemNotifications("retorno ao app");
+      }
     }
   });
 })();
